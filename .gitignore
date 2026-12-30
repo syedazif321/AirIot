@@ -1,0 +1,27 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Editor and system files
+.vscode/
+.idea/
+.DS_Store
+.~lock.*
+*.log
+
+# Secrets
+.env
+
+# Created by notebook 02
+/data/
+
+# Copies of files already in Dataset/
+/Dataset.zip
+/Bus_1B_FinalData.csv
+/Readme.txt
