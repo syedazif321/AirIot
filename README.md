@@ -1,14 +1,14 @@
-#  Category Prediction from Bus Sensors
+# Category Prediction from Bus Sensors
 
-This project predicts the PM2.5 category (Good, Satisfactory, Moderate, Poor or Very Poor) from the raw reading of a low-cost air quality sensor. It covers data analysis, preprocessing, training 8 models, evaluation and a FastAPI app.
+This project predicts the air quality category (Good, Satisfactory, Moderate, Poor or Very Poor) from a low-cost PM2.5 sensor fitted on college buses. I trained 8 models, picked the best one and made a FastAPI app for it.
 
-**Final model:** Random Forest, 99.2% accuracy and 0.988 macro F1 on days it had never seen.
+**Final model:** Random Forest, 99.2% accuracy on days it had never seen.
 
-> **Important:** the high score is expected. The target is almost a formula of the raw reading, the bus and the month, and a simple formula scores about the same (99.1%). 
+**Note:** the score is high because the category is almost a formula of the raw reading, the bus and the month. A simple formula gives about the same score (99.1%).
 
 ## Setup
 
-The project was tested with Python 3.10. One environment runs everything: notebooks, scripts, tests and the app.
+I used Python 3.10. The same environment runs the notebooks, scripts, tests and app.
 
 ```bash
 git clone https://github.com/syedazif321/AirIot.git
@@ -19,7 +19,7 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-The trained models are included, so you can run the app straight away.
+The trained models are already in the repo, so the app runs without training.
 
 | Packages | Used for |
 |---|---|
@@ -56,7 +56,7 @@ curl -X POST http://127.0.0.1:8000/predict \
 | `bus` | `1B`, `1M`, `5L`, `6S` |
 | `month` | 1 to 7 (the data covers January to July) |
 
-Invalid input returns a 422 error that says what is wrong.
+Wrong input gives a 422 error with the reason.
 
 Run the tests with:
 
@@ -64,18 +64,17 @@ Run the tests with:
 python -m pytest
 ```
 
-If ROS is installed on your computer, use `PYTHONPATH= python -m pytest` instead, because ROS adds its own pytest plugins.
 
 ## Train the models again
 
-**With the notebooks:** open them in Jupyter or VS Code, choose the `.venv` kernel and run them in this order. Notebook 2 creates the `data/` folder that notebooks 3 and 4 need.
+**With the notebooks:** choose the `.venv` kernel and run them in this order. Notebook 2 creates the `data/` folder, so run it before 3 and 4.
 
 1. [01_dataset_understanding.ipynb](notebooks/01_dataset_understanding.ipynb): the data and the target
 2. [02_eda_preprocessing.ipynb](notebooks/02_eda_preprocessing.ipynb): charts, cleaning, split, choosing inputs
 3. [03_model_training.ipynb](notebooks/03_model_training.ipynb): trains the 8 models
 4. [04_model_evaluation.ipynb](notebooks/04_model_evaluation.ipynb): tuning, test results, final model
 
-**With the scripts:** these repeat the same training without the charts. They skip the temperature and humidity cleaning, because the final inputs do not use those columns.
+**With the scripts:** same training, without the charts. Run them from the project folder. They skip the temperature and humidity cleaning because the final model does not use those columns.
 
 ```bash
 python -m src.preprocess
@@ -84,11 +83,11 @@ python -m src.tune
 python -m src.evaluate
 ```
 
-The random seed is 42 everywhere, except the 20,000-row sample used to measure training accuracy (seed 1).
+The random seed is 42. Only the sample used to check training accuracy uses seed 1.
 
 ## Dataset
 
-- **Name:** AirIoT GPS-Based Air Pollution Dataset, SCRC, IIIT Hyderabad
+- **Name:** AirIoT GPS-Based Air Pollution Dataset, 
 - **Source:** [India-Data](https://www.india-data.org/datasets/337b9a10-192e-4327-ae2f-abd9f3c979eb)
 - **File used:** `Dataset/All_Buses_Combined_Dataset/All_Buses_FinalData.csv`
 - **Size:** 324,709 rows, 14 columns, 4 college buses, 150 days (3 January to 8 July 2024)
@@ -140,6 +139,17 @@ Settings not listed are the scikit-learn defaults.
 
 SVM and KNN are slow on large data, so they use a random sample of the training rows.
 
+### Tuning
+
+I tuned Random Forest and Gradient Boosting with 3-fold cross-validation on the training days. All rows of one day stay in the same fold.
+
+| Model | Values tried | Best values | F1 |
+|---|---|---|---|
+| Random Forest | `n_estimators` 50, 100; `min_samples_leaf` 1, 5, 20 | 100 and 1 | 0.996 |
+| Gradient Boosting | `learning_rate` 0.05, 0.1; `max_iter` 100, 200 | 0.05 and 100 | 0.990 |
+
+Random Forest was better, so it is the final model.
+
 ## Results on the test days
 
 Precision, recall, F1 and ROC-AUC are averaged equally over the 5 categories.
@@ -156,14 +166,22 @@ Precision, recall, F1 and ROC-AUC are averaged equally over the 5 categories.
 | Logistic Regression | 0.932 | 0.898 | 0.906 | 0.902 | 0.994 |
 | Naive Bayes | 0.700 | 0.706 | 0.704 | 0.692 | 0.919 |
 
-The final model was chosen by cross-validation on the training days, before looking at the test results. That is why it stays the final choice even though the untuned version scores slightly higher here.
+I chose the final model from the tuning scores, before looking at the test results. The normal Random Forest is slightly higher here, but the difference is very small.
+
+Train and test accuracy are close (0.998 and 0.992 for the final model), so there is no clear overfitting. All scores are in [models/test_results.csv](models/test_results.csv).
 
 ## Limitations
 
-- **The model mainly learns the sensor calibration.** It does not show that air pollution is easy to predict. Without the PM columns, accuracy drops to about 51%.
-- **It only covers these 4 buses and January to July.** A new bus or month needs new data.
-- **It is not the official AQI.** The CPCB ranges are for 24-hour averages, and the official AQI uses several pollutants.
-- **Most mistakes are in January and April**, where the calibration seems to change in the middle of the month.
+- The model mainly learns the sensor correction. Without the PM columns, accuracy is only about 51%.
+- It only works for these 4 buses and January to July.
+- It is not the official AQI, which uses 24-hour averages and several pollutants.
+- Most mistakes are in January and April, where the sensor calibration seems to change in the middle of the month.
+
+## Adding new data
+
+1. Add the new rows to the CSV file, with the same columns. They must include calibrated PM2.5, because the category is made from it.
+2. Run the four scripts again.
+3. For a new bus or month, also update the allowed values in `app/main.py`.
 
 ## Project structure
 
@@ -173,7 +191,6 @@ The final model was chosen by cross-validation on the training days, before look
 ├── notebooks/           the 4 notebooks
 ├── models/              trained models and result tables
 ├── tests/               API tests
-├── docs/                technical report
 ├── Dataset/             original data
 └── requirements.txt     dependencies
 ```

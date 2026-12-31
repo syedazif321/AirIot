@@ -1,31 +1,21 @@
-"""Test all saved models on the test days."""
+# Check all the saved models on the test days
+import logging
+
 import joblib
 import pandas as pd
-from sklearn.metrics import accuracy_score, classification_report, f1_score, precision_score, recall_score
+from sklearn.metrics import accuracy_score, classification_report, f1_score
 
-from src.preprocess import DATA_DIR, FEATURES, LABELS, MODEL_DIR, TARGET, logger
-from src.train import MODELS
-
-
-def main():
-    test = pd.read_csv(DATA_DIR / "test.csv")
-    actual = test[TARGET]
-
-    rows = []
-    for name in [*MODELS, "final_model"]:
-        pred = joblib.load(MODEL_DIR / f"{name}.joblib").predict(test[FEATURES])
-        rows.append({
-            "Model": name,
-            "Accuracy": accuracy_score(actual, pred),
-            "Precision": precision_score(actual, pred, average="macro"),
-            "Recall": recall_score(actual, pred, average="macro"),
-            "F1": f1_score(actual, pred, average="macro"),
-        })
-
-    # pred now holds the predictions of the final model
-    logger.info("%s", pd.DataFrame(rows).sort_values("F1", ascending=False).round(4).to_string(index=False))
-    logger.info("\nFinal model:\n%s", classification_report(actual, pred, labels=LABELS, digits=3))
-
+from src.preprocess import FEATURES, LABELS
+from src.train import models
 
 if __name__ == "__main__":
-    main()
+    test = pd.read_csv("data/test.csv")
+
+    for name in models:
+        pred = joblib.load(f"models/{name}.joblib").predict(test[FEATURES])
+        accuracy = accuracy_score(test["Category"], pred)
+        f1 = f1_score(test["Category"], pred, average="macro")
+        logging.info("%s: accuracy %.4f, F1 %.4f", name, accuracy, f1)
+
+    pred = joblib.load("models/final_model.joblib").predict(test[FEATURES])
+    logging.info("\nFinal model:\n%s", classification_report(test["Category"], pred, labels=LABELS, digits=4))

@@ -1,6 +1,6 @@
-"""Clean the data, split it by day and save the files used for training."""
+# Clean the data, split it by day and save it for training
 import logging
-from pathlib import Path
+import os
 
 import joblib
 import pandas as pd
@@ -8,61 +8,51 @@ from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
-logger = logging.getLogger(__name__)
 
-ROOT = Path(__file__).parent.parent
-RAW_FILE = ROOT / "Dataset/All_Buses_Combined_Dataset/All_Buses_FinalData.csv"
-DATA_DIR = ROOT / "data"
-MODEL_DIR = ROOT / "models"
-
-SEED = 42
 FEATURES = ["RAW PM2.5", "Bus Route", "Month"]
-TARGET = "Category"
-BINS = [-1, 30, 60, 90, 120, 1000]
 LABELS = ["Good", "Satisfactory", "Moderate", "Poor", "Very Poor"]
 
 
 def load_data():
-    if not RAW_FILE.exists():
-        raise FileNotFoundError(f"Dataset not found: {RAW_FILE}")
-    df = pd.read_csv(RAW_FILE)
+    df = pd.read_csv("Dataset/All_Buses_Combined_Dataset/All_Buses_FinalData.csv")
     df["Date"] = pd.to_datetime(df["Datestamp"], format="%d-%m-%Y")
     df["Month"] = df["Date"].dt.month
-    df[TARGET] = pd.cut(df["CALIBRATED PM2.5"], bins=BINS, labels=LABELS)
+    df["Category"] = pd.cut(df["CALIBRATED PM2.5"], bins=[-1, 30, 60, 90, 120, 1000], labels=LABELS)
     return df
 
 
 def split_by_day(df):
-    """Put each whole day in only one of train, validation or test."""
+    # each day goes into only one of train, validation or test
     days = df[["Date", "Month"]].drop_duplicates()
-    test_days = days.groupby("Month").sample(frac=0.15, random_state=SEED)["Date"]
+    test_days = days.groupby("Month").sample(frac=0.15, random_state=42)["Date"]
     other_days = days[~days["Date"].isin(test_days)]
-    val_days = other_days.groupby("Month").sample(frac=0.18, random_state=SEED)["Date"]
+    val_days = other_days.groupby("Month").sample(frac=0.18, random_state=42)["Date"]
 
-    is_test = df["Date"].isin(test_days)
-    is_val = df["Date"].isin(val_days)
-    return df[~is_test & ~is_val], df[is_val], df[is_test]
+    test = df[df["Date"].isin(test_days)]
+    val = df[df["Date"].isin(val_days)]
+    train = df[~df["Date"].isin(test_days) & ~df["Date"].isin(val_days)]
+    return train, val, test
 
 
-def build_preprocessor():
+def make_preprocessor():
     return ColumnTransformer([
         ("num", StandardScaler(), ["RAW PM2.5"]),
         ("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), ["Bus Route", "Month"]),
     ])
 
 
-def main():
-    DATA_DIR.mkdir(exist_ok=True)
-    MODEL_DIR.mkdir(exist_ok=True)
+if __name__ == "__main__":
+    os.makedirs("data", exist_ok=True)
+    os.makedirs("models", exist_ok=True)
 
     train, val, test = split_by_day(load_data())
-    for name, part in [("train", train), ("val", val), ("test", test)]:
-        part[["Date"] + FEATURES + [TARGET]].to_csv(DATA_DIR / f"{name}.csv", index=False)
-        logger.info("%s: %d rows", name, len(part))
+    logging.info("Train: %d, Validation: %d, Test: %d", len(train), len(val), len(test))
 
-    preprocessor = build_preprocessor().fit(train[FEATURES])
-    joblib.dump(preprocessor, MODEL_DIR / "preprocessor.joblib")
+    columns = ["Date"] + FEATURES + ["Category"]
+    train[columns].to_csv("data/train.csv", index=False)
+    val[columns].to_csv("data/val.csv", index=False)
+    test[columns].to_csv("data/test.csv", index=False)
 
-
-if __name__ == "__main__":
-    main()
+    preprocessor = make_preprocessor()
+    preprocessor.fit(train[FEATURES])
+    joblib.dump(preprocessor, "models/preprocessor.joblib")
