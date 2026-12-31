@@ -1,4 +1,4 @@
-# Tune Random Forest and Gradient Boosting, and save the better one
+# Tune Decision Tree and Random Forest and save the better one
 import logging
 
 import joblib
@@ -8,13 +8,13 @@ from sklearn.model_selection import GridSearchCV, GroupKFold
 from src.preprocess import FEATURES
 
 settings = {
-    "random_forest": {
-        "randomforestclassifier__n_estimators": [50, 100],
-        "randomforestclassifier__min_samples_leaf": [1, 5, 20],
+    "decision_tree": {
+        "decisiontreeclassifier__min_samples_leaf": [1, 5, 20],
+        "decisiontreeclassifier__max_depth": [10, None],
     },
-    "gradient_boosting": {
-        "histgradientboostingclassifier__learning_rate": [0.05, 0.1],
-        "histgradientboostingclassifier__max_iter": [100, 200],
+    "random_forest": {
+        "randomforestclassifier__max_features": ["sqrt", None],
+        "randomforestclassifier__min_samples_leaf": [1, 5],
     },
 }
 

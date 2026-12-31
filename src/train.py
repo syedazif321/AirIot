@@ -1,5 +1,6 @@
 # Train the 8 models and check them on the validation days
 import logging
+import os
 
 import joblib
 import pandas as pd
@@ -27,6 +28,7 @@ models = {
 }
 
 if __name__ == "__main__":
+    os.makedirs("models", exist_ok=True)
     train = pd.read_csv("data/train.csv")
     val = pd.read_csv("data/val.csv")
     sample = train.sample(30000, random_state=42)

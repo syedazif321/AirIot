@@ -1,4 +1,4 @@
-# API that predicts the PM2.5 category from a raw sensor reading
+# API that predicts the PM2.5 category from a sensor reading
 import logging
 from pathlib import Path
 from typing import Literal
@@ -14,10 +14,18 @@ model = joblib.load(Path(__file__).parent.parent / "models/final_model.joblib")
 app = FastAPI(title="PM2.5 Category API")
 
 
+# the limits follow the data used for training
 class Reading(BaseModel):
-    raw_pm25: float = Field(ge=0, le=500, examples=[64.6])
-    bus: Literal["1B", "1M", "5L", "6S"]
-    month: int = Field(ge=1, le=7, examples=[1])  # data is only for January to July
+    raw_pm25: float = Field(ge=0, le=500, examples=[50.9])
+    raw_pm10: float = Field(ge=0, le=500, examples=[141.2])
+    temperature: float = Field(ge=5, le=60, examples=[25.23])
+    humidity: float = Field(ge=0, le=100, examples=[45.76])
+    speed: float = Field(ge=0, le=100, examples=[34.74])
+    latitude: float = Field(ge=17, le=18, examples=[17.38234])
+    longitude: float = Field(ge=78, le=79, examples=[78.558126])
+    hour: int = Field(ge=5, le=19, examples=[7])
+    bus: Literal["1B", "1M", "5L", "6S"] = Field(examples=["6S"])
+    month: int = Field(ge=1, le=7, examples=[2])
 
 
 @app.get("/")
@@ -29,6 +37,13 @@ def home():
 def predict(reading: Reading):
     data = pd.DataFrame({
         "RAW PM2.5": [reading.raw_pm25],
+        "RAW PM10": [reading.raw_pm10],
+        "Temperature(C)": [reading.temperature],
+        "Humidity(%)": [reading.humidity],
+        "Speed": [reading.speed],
+        "Latitude": [reading.latitude],
+        "Longitude": [reading.longitude],
+        "Hour": [reading.hour],
         "Bus Route": [reading.bus],
         "Month": [reading.month],
     })
