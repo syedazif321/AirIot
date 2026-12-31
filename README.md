@@ -2,7 +2,7 @@
 
 This project predicts the air quality category (Good, Satisfactory, Moderate, Poor or Very Poor) from low-cost sensors fitted on 4 college buses. I trained 8 models, picked the best one and made a FastAPI app for it.
 
-**Final model:** Random Forest, 99.1% accuracy on days it had never seen.
+**Final model:** Random Forest, 99.1% accuracy.
 
 ## Setup
 
@@ -38,7 +38,7 @@ curl -X POST http://127.0.0.1:8000/predict \
 
 Buses are `1B`, `1M`, `5L` and `6S`, and months are 1 to 7. Wrong input gives a 422 error with the reason.
 
-Run the tests with `python -m pytest`. If ROS is installed, use `PYTHONPATH= python -m pytest`.
+Run the tests with `python -m pytest`.
 
 ## Train the models
 
